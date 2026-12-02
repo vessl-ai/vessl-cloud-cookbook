@@ -15,15 +15,19 @@ Tools: Lean `4.33.1` (installed by `bootstrap.sh` via elan), `vesslctl 2026.10.0
 
 At $0.30 per CPU-workspace hour, bootstrap plus one gate run costs about $0.01 of compute. Model usage for the agent CLI you plug into `AGENT_CMD` is billed separately by your model provider and is usually the larger cost.
 
-## Controller
+## Controller (end-to-end, following this README)
 
-The controller in `controller/` was exercised offline with a stub `AGENT_CMD` (no model calls):
+Following Steps 2–4 of the README from a clean home directory (clone from GitHub, `bootstrap.sh`, gate, `controller/cycle.py examples/tasks.json` with `MAX_EPOCHS=1`) and a deterministic test agent as `AGENT_CMD`:
 
-- a normal epoch runs all workers and ends at `MAX_EPOCHS`;
-- a quota error in the agent's JSON output writes `PAUSED.json`, exits with code 75, and blocks the next `cycle.py` run until the file is removed;
-- an unset `AGENT_CMD` exits with an explanatory message.
+| Check | Result |
+|:---|:---|
+| One epoch over the 4 example tasks | 7 worker runs, ends at `MAX_EPOCHS`, exit 0 |
+| A correct candidate | gate `VERDICT: PASS`, copied to `attempts/add-comm/PASSED.lean`, task no longer scheduled |
+| Candidates containing `sorry` | gate `VERDICT: FAIL` for all 6 |
+| A quota error in the agent's output | `PAUSED.json` written, exit code 75, next run blocked until the file is removed |
+| `AGENT_CMD` unset | exits with an explanatory message |
 
-This recipe ships the tooling, not a measured research run. Its defaults are conservative (2 starting workers, a cap of 4).
+A deterministic test agent isolates what the recipe controls: setup, gating and scheduling. How many tasks your swarm solves, and what model usage costs, depend on the agent and model you plug in. The defaults are conservative (2 starting workers, a cap of 4); raise them as your telemetry allows.
 
 ## Field reference (same design, larger run)
 

@@ -156,7 +156,7 @@ done
 
 ## Known limitations
 
-- Only setup and the gate are measured (see [`benchmarks.md`](./benchmarks.md)); no solve-rate or research-run cost is claimed for this recipe's defaults. The default limits are conservative, not tuned for 3.5 vCPU / 14 GB.
+- [`benchmarks.md`](./benchmarks.md) measures setup, the gate and an end-to-end controller cycle. Solve rates and model costs depend on the agent and model you plug into `AGENT_CMD`; the field reference there shows the same design with real agents at larger scale. The default limits are conservative, not tuned for 3.5 vCPU / 14 GB.
 - The gate is only as strong as its checks: it accepts proofs that depend only on the three standard axioms and compile without banned tokens; it does not judge whether a formal statement faithfully captures the informal problem. Read `NOTES.md` for any formalization-artefact reports.
 - `verify.sh` runs after each epoch, not as workers finish, so a solved task can still receive workers for the rest of that epoch.
 - Gate scripts assume Linux with `timeout` and elan.
