@@ -34,17 +34,23 @@ The recipe is **harness-agnostic**: you bring the agent CLI. The controller only
 Find the slugs you need, then create the workspace:
 
 ```bash
-vesslctl resource-spec list     # pick the "CPU Only" spec with 3.5 vCPU / 14 GB
+vesslctl resource-spec list     # pick a "CPU Only" spec (3.5 vCPU, listed as 13.0 GiB)
 vesslctl cluster list
 vesslctl ssh-key list
+
+git clone https://github.com/vessl-ai/vessl-cloud-cookbook.git   # on your laptop, for init.sh
+cd vessl-cloud-cookbook/lean-agent-swarm-cpu
 
 vesslctl workspace create \
   --name lean-swarm \
   --cluster <cluster-slug> \
-  --resource-spec <cpu-only-3.5vcpu-14gb-spec-slug> \
-  --image ubuntu:24.04 \
+  --resource-spec <cpu-only-spec-slug> \
+  --image pytorch/pytorch:2.3.0-cuda12.1-cudnn8-devel \
+  --init-script "$(cat init.sh)" \
   --ssh-key <ssh-key-slug>
 ```
+
+This is the configuration the recipe was measured on: the image provides Python 3, and [`init.sh`](./init.sh) installs and starts `sshd` plus `git`, `curl` and `zstd` on every start. Other images were not tested; they need Python 3 and may need different packages.
 
 Optionally mount an object volume (`--object-volume <volume-slug>:/shared`) to hold results — see [Keep results off the node](#keep-results-off-the-node).
 
@@ -55,7 +61,6 @@ vesslctl workspace list
 vesslctl workspace ssh <workspace-slug>
 
 # on the workspace
-apt-get update && apt-get install -y git curl   # skip if already present
 git clone https://github.com/vessl-ai/vessl-cloud-cookbook.git
 cd vessl-cloud-cookbook/lean-agent-swarm-cpu
 bash bootstrap.sh
