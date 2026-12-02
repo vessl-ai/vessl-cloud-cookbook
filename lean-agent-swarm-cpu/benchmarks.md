@@ -1,0 +1,30 @@
+# Benchmarks — lean-agent-swarm-cpu
+
+Measured on VESSL Cloud, one **CPU Only** workspace (3.5 vCPU, 14 GB memory limit), 2026-12.
+Tools: Lean `4.33.1` (installed by `bootstrap.sh` via elan), `vesslctl 2026.10.06-02`, bubblewrap `0.6.1`.
+
+## Setup and gate (clean home directory, measured)
+
+| Step | Result | Wall time |
+|:---|:---|---:|
+| `bash bootstrap.sh` (elan, Lean 4.33.1, formal-conjectures at the pinned commit, Mathlib cache) | exit 0 | 132 s |
+| Disk used by the toolchain + Mathlib cache | 11 GB | — |
+| `gate/verify.sh` on the example solution, run 1–3 (warm cache) | `VERDICT: PASS` ×3 | 17.5 s each |
+| `gate/verify.sh` on the example's first-ever run (cold cache) | `VERDICT: PASS` | ~21 s |
+| `gate/verify.sh` on a file containing `sorry` | `VERDICT: FAIL — banned token in source` | 0.03 s |
+
+At $0.30 per CPU-workspace hour, bootstrap plus one gate run costs about $0.01 of compute. Model usage for the agent CLI you plug into `AGENT_CMD` is billed separately by your model provider and is usually the larger cost.
+
+## Controller
+
+The controller in `controller/` was exercised offline with a stub `AGENT_CMD` (no model calls):
+
+- a normal epoch runs all workers and ends at `MAX_EPOCHS`;
+- a quota error in the agent's JSON output writes `PAUSED.json`, exits with code 75, and blocks the next `cycle.py` run until the file is removed;
+- an unset `AGENT_CMD` exits with an explanatory message.
+
+This recipe ships the tooling, not a measured research run. Its defaults are conservative (2 starting workers, a cap of 4).
+
+## Field reference (same design, larger run)
+
+The pattern this recipe packages was run on four CPU workspaces of the same shape with an earlier version of the controller. Across 7,656 finished worker runs, peak concurrency was 40–64 workers per node, the memory limit was touched 18 times and the launch limits cut the worker cap each time, and there were 0 out-of-memory kills. Those numbers describe that run, not what this recipe's defaults will reach; raise the worker cap only as your own telemetry allows.

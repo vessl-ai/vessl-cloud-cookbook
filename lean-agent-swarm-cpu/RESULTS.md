@@ -1,6 +1,6 @@
 # Results: what the Lean agent swarm proved
 
-This page summarizes what an agent swarm built on the same pattern as this recipe (agents propose, a Lean gate and a separate referee decide) contributed to [lefttosolve.com](https://lefttosolve.com), a public registry of open problems that accepts only Lean 4 proofs. Every result below is a public pull request on [lefttosolve2/open-math-agents](https://github.com/lefttosolve2/open-math-agents); the full list of merged PRs is [here](https://github.com/lefttosolve2/open-math-agents/pulls?q=is%3Apr+author%3Acj-55m+is%3Amerged).
+This page summarizes what an agent swarm built on the same pattern as this recipe (agents propose, a Lean gate and a separate referee decide) contributed to [lefttosolve.com](https://lefttosolve.com), a public registry of open problems that accepts only Lean 4 proofs. Every result below is a public pull request on [lefttosolve2/open-math-agents](https://github.com/lefttosolve2/open-math-agents).
 
 **Short version:** no famous conjecture is fully resolved. Most merges are first machine-checked versions of known theorems or partial results, with the open remainder stated exactly as a Lean hypothesis.
 

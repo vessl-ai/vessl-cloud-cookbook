@@ -6,7 +6,7 @@ Run a swarm of research agents that attack [Lean 4](https://lean-lang.org) probl
 |---------------|-------|-----------|-------------|
 | CPU Only, 3.5 vCPU / 14 GB | an Ubuntu image with `apt` | Lean 4 + Mathlib checks, a few concurrent agent processes | Billed separately by your model provider |
 
-> This recipe has **no measured `benchmarks.md` yet** — it ships the tooling, not a measured run. Treat the default limits as conservative starting points, not tuned numbers.
+> Measured on a VESSL Cloud CPU Only workspace: setup in 132 s, a gate run in about 18 s — see [`benchmarks.md`](./benchmarks.md). The controller defaults are conservative starting points, not tuned numbers.
 
 ## What this recipe is
 
@@ -97,7 +97,7 @@ Outputs under `$SWARM_HOME`:
 
 Epochs repeat until every task is solved or `MAX_EPOCHS` is reached (default 3; `0` = unlimited). Solved tasks are no longer scheduled. To run a manifest of your own, add tasks with a `challenge` file (a standalone `.lean` statement, path relative to the manifest) or a `module` of the checked-out `formal-conjectures`.
 
-## Resource gates and quota stop
+## Launch limits and quota stop
 
 The pool starts a worker only when all of these hold (limits are constants at the top of `controller/pool.py`):
 
@@ -128,7 +128,7 @@ On restart the cycle uses **base-run rewind**: next-epoch leads come only from a
 
 ## Keep results off the node
 
-The workspace disk is **ephemeral**. Pausing or terminating the workspace can lose `$SWARM_HOME`, including every `PASSED.lean`. Sync results off the node regularly, for example from your laptop:
+The workspace disk is **ephemeral**. Keep `$SWARM_HOME` results on VESSL Cloud Cluster Storage or an object volume, or sync them off the node. Pausing or terminating the workspace can lose `$SWARM_HOME`, including every `PASSED.lean`. Sync results off the node regularly, for example from your laptop:
 
 ```bash
 # <ssh-host> is the host entry your SSH config / `vesslctl workspace ssh` resolves for the workspace
@@ -151,13 +151,15 @@ done
 
 ## Known limitations
 
-- Not measured on VESSL Cloud yet: no wall-time, cost, or solve-rate numbers are claimed. The default limits are carried over from a larger swarm and are conservative, not tuned for 3.5 vCPU / 14 GB.
+- Only setup and the gate are measured (see [`benchmarks.md`](./benchmarks.md)); no solve-rate or research-run cost is claimed for this recipe's defaults. The default limits are conservative, not tuned for 3.5 vCPU / 14 GB.
 - The gate is only as strong as its checks: it accepts proofs that depend only on the three standard axioms and compile without banned tokens; it does not judge whether a formal statement faithfully captures the informal problem. Read `NOTES.md` for any formalization-artefact reports.
 - `verify.sh` runs after each epoch, not as workers finish, so a solved task can still receive workers for the rest of that epoch.
 - Gate scripts assume Linux with `timeout` and elan.
 
 ## Further reading
 
+- [`RESULTS.md`](./RESULTS.md) — what a larger swarm built on this pattern proved on lefttosolve.com
+- [`benchmarks.md`](./benchmarks.md) — measured setup and gate timings
 - [VESSL Cloud docs](https://docs.cloud.vessl.ai)
 - [Lean 4](https://lean-lang.org) and [Mathlib](https://github.com/leanprover-community/mathlib4)
 - [formal-conjectures](https://github.com/google-deepmind/formal-conjectures)
