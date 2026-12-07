@@ -39,7 +39,7 @@ Find the slugs you need, then create the workspace:
 vesslctl resource-spec list     # pick a "CPU Only" spec (3.5 vCPU, listed as 13.0 GiB)
 vesslctl cluster list
 vesslctl ssh-key list
-vesslctl volume list            # a Cluster storage volume to mount at /root
+vesslctl volume list --type cluster   # a Cluster storage volume in the same cluster, mounted at /root below
 
 git clone https://github.com/vessl-ai/vessl-cloud-cookbook.git   # on your laptop, for init.sh
 cd vessl-cloud-cookbook/lean-agent-swarm-cpu
@@ -55,6 +55,8 @@ vesslctl workspace create \
 ```
 
 The image provides Python 3, and [`init.sh`](./init.sh) installs and starts `sshd` plus `git`, `curl` and `zstd` on every start. Other images were not tested; they need Python 3 and may need different packages.
+
+No Cluster storage volume yet? Find a storage with `vesslctl storage list` and create one with `vesslctl volume create --name lean-swarm --storage <storage-slug> --teams <team>`.
 
 Mounting Cluster storage at `/root` keeps the Lean toolchain, the Mathlib cache (about 11 GB) and every result under `$SWARM_HOME` across pauses; without a mounted volume, pausing the workspace deletes them. The measurements in [`benchmarks.md`](./benchmarks.md) were taken without a mounted volume. You can also mount an Object storage volume (`--object-volume <volume-slug>:/shared`) for copies — see [Keep results off the node](#keep-results-off-the-node).
 
@@ -137,7 +139,7 @@ On restart the cycle uses **base-run rewind**: next-epoch leads come only from a
 
 ## Keep results off the node
 
-The workspace disk is **ephemeral**. Keep `$SWARM_HOME` results on Cluster storage or an Object storage volume, or sync them off the node. Pausing or terminating the workspace deletes everything outside a mounted volume, including every `PASSED.lean`. Sync results off the node regularly, for example from your laptop:
+The workspace disk is **ephemeral**: pausing or terminating the workspace deletes everything outside a mounted volume, including every `PASSED.lean`. With the Cluster storage volume from Step 1 mounted at `/root`, `$SWARM_HOME` (`~/lean-agent-swarm`) already lives on that volume. If you skipped it, keep `$SWARM_HOME` on Cluster storage or an Object storage volume some other way. Either way, keep a copy off the node too, for example from your laptop:
 
 ```bash
 # <ssh-host> is the host entry your SSH config / `vesslctl workspace ssh` resolves for the workspace
