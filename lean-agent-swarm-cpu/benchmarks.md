@@ -1,7 +1,7 @@
 # Benchmarks — lean-agent-swarm-cpu
 
-Measured on VESSL Cloud, one **CPU Only** workspace (3.5 vCPU, 14 GB memory limit), 2026-12.
-Tools: Lean `4.33.1` (installed by `bootstrap.sh` via elan), `vesslctl 2026.10.06-02`, bubblewrap `0.6.1`.
+Measured on VESSL Cloud, one **CPU Only** workspace (3.5 vCPU, 14 GB memory limit), 2026-12-02, without a mounted volume (Step 1 now mounts Cluster storage at `/root`, so the toolchain and Mathlib cache land on that volume; timings there may differ).
+Image: `pytorch/pytorch:2.3.0-cuda12.1-cudnn8-devel`. Tools: Lean `4.33.1` (installed by `bootstrap.sh` via elan), `vesslctl 2026.10.06-02`, bubblewrap `0.6.1`.
 
 ## Setup and gate (clean home directory, measured)
 
@@ -13,7 +13,7 @@ Tools: Lean `4.33.1` (installed by `bootstrap.sh` via elan), `vesslctl 2026.10.0
 | `gate/verify.sh` on the example's first-ever run (cold cache) | `VERDICT: PASS` | ~21 s |
 | `gate/verify.sh` on a file containing `sorry` | `VERDICT: FAIL — banned token in source` | 0.03 s |
 
-At $0.30 per CPU-workspace hour, bootstrap plus one gate run costs about $0.01 of compute. Model usage for the agent CLI you plug into `AGENT_CMD` is billed separately by your model provider and is usually the larger cost.
+Compute is billed per hour while the workspace is running. Check the current rate for the CPU Only spec on [VESSL Cloud](https://cloud.vessl.ai). Model usage for the agent CLI you plug into `AGENT_CMD` is billed separately by your model provider and is usually the larger cost.
 
 ## Controller (end-to-end, following this README)
 

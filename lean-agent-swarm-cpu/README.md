@@ -4,7 +4,7 @@ Run a swarm of research agents that attack [Lean 4](https://lean-lang.org) probl
 
 | Resource spec | Image | What runs | Model usage |
 |---------------|-------|-----------|-------------|
-| CPU Only, 3.5 vCPU / 14 GB | an Ubuntu image with `apt` | Lean 4 + Mathlib checks, a few concurrent agent processes | Billed separately by your model provider |
+| CPU Only, 3.5 vCPU / 14 GB | `pytorch/pytorch:2.3.0-cuda12.1-cudnn8-devel` (measured; any image with Python 3 and `apt` should work) | Lean 4 + Mathlib checks, a few concurrent agent processes | Billed separately by your model provider |
 
 > Measured on a VESSL Cloud CPU Only workspace: setup in 132 s, a gate run in about 18 s — see [`benchmarks.md`](./benchmarks.md). The controller defaults are conservative starting points, not tuned numbers.
 
@@ -21,11 +21,13 @@ Run a swarm of research agents that attack [Lean 4](https://lean-lang.org) probl
 
 The recipe is **harness-agnostic**: you bring the agent CLI. The controller only needs a shell command (`AGENT_CMD`) that reads a prompt on stdin and does the work non-interactively.
 
+This recipe departs from the standard template: there is no notebook, `batch-job/`, `requirements.txt` or dataset, because it is a CLI workflow on a CPU workspace, the controller uses only the Python standard library, and the gate and controller take the place of those parts.
+
 ## Prerequisites
 
 - A VESSL Cloud account with credits.
 - `vesslctl` installed and authenticated (`vesslctl auth status`). The active org and team determine where the workspace is billed; override per command with `--org` / `--team`.
-- An SSH key registered with VESSL (`vesslctl ssh-key list`, or `vesslctl ssh-key add`). It must be attached when the workspace is created.
+- An SSH key registered with VESSL Cloud (`vesslctl ssh-key list`, or `vesslctl ssh-key add`). It must be attached when the workspace is created.
 - An agent CLI of your choice with a **non-interactive, `exec`-style mode** that takes the prompt on stdin, can run shell commands, and exits when done. Install and authenticate it on the workspace yourself.
 - Python >= 3.8 on the node (the controller uses only the standard library).
 
@@ -37,6 +39,7 @@ Find the slugs you need, then create the workspace:
 vesslctl resource-spec list     # pick a "CPU Only" spec (3.5 vCPU, listed as 13.0 GiB)
 vesslctl cluster list
 vesslctl ssh-key list
+vesslctl volume list            # a Cluster storage volume to mount at /root
 
 git clone https://github.com/vessl-ai/vessl-cloud-cookbook.git   # on your laptop, for init.sh
 cd vessl-cloud-cookbook/lean-agent-swarm-cpu
@@ -47,12 +50,13 @@ vesslctl workspace create \
   --resource-spec <cpu-only-spec-slug> \
   --image pytorch/pytorch:2.3.0-cuda12.1-cudnn8-devel \
   --init-script "$(cat init.sh)" \
+  --cluster-volume <cluster-volume-slug>:/root \
   --ssh-key <ssh-key-slug>
 ```
 
-This is the configuration the recipe was measured on: the image provides Python 3, and [`init.sh`](./init.sh) installs and starts `sshd` plus `git`, `curl` and `zstd` on every start. Other images were not tested; they need Python 3 and may need different packages.
+The image provides Python 3, and [`init.sh`](./init.sh) installs and starts `sshd` plus `git`, `curl` and `zstd` on every start. Other images were not tested; they need Python 3 and may need different packages.
 
-Optionally mount an object volume (`--object-volume <volume-slug>:/shared`) to hold results — see [Keep results off the node](#keep-results-off-the-node).
+Mounting Cluster storage at `/root` keeps the Lean toolchain, the Mathlib cache (about 11 GB) and every result under `$SWARM_HOME` across pauses; without a mounted volume, pausing the workspace deletes them. The measurements in [`benchmarks.md`](./benchmarks.md) were taken without a mounted volume. You can also mount an Object storage volume (`--object-volume <volume-slug>:/shared`) for copies — see [Keep results off the node](#keep-results-off-the-node).
 
 ## Step 2: SSH in and bootstrap
 
@@ -133,7 +137,7 @@ On restart the cycle uses **base-run rewind**: next-epoch leads come only from a
 
 ## Keep results off the node
 
-The workspace disk is **ephemeral**. Keep `$SWARM_HOME` results on VESSL Cloud Cluster Storage or an object volume, or sync them off the node. Pausing or terminating the workspace can lose `$SWARM_HOME`, including every `PASSED.lean`. Sync results off the node regularly, for example from your laptop:
+The workspace disk is **ephemeral**. Keep `$SWARM_HOME` results on Cluster storage or an Object storage volume, or sync them off the node. Pausing or terminating the workspace deletes everything outside a mounted volume, including every `PASSED.lean`. Sync results off the node regularly, for example from your laptop:
 
 ```bash
 # <ssh-host> is the host entry your SSH config / `vesslctl workspace ssh` resolves for the workspace
@@ -151,7 +155,7 @@ done
 
 ## Cost
 
-- **Compute** is billed per node-hour while the workspace is running — look up the current rate for the CPU Only spec on VESSL Cloud. Pause or terminate the workspace when the run is done (`vesslctl workspace pause <slug>` / `terminate <slug>`).
+- **Compute** is billed per node-hour while the workspace is running — check the current rate for the CPU Only spec on [VESSL Cloud](https://cloud.vessl.ai). Pause or terminate the workspace when the run is done (`vesslctl workspace pause <slug>` / `terminate <slug>`).
 - **Model usage** is billed separately by your model provider, and is usually the larger cost. `MAX_EPOCHS`, `workers_per_task`, and `MAX_WORKERS` bound it.
 
 ## Known limitations
