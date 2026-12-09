@@ -4,7 +4,7 @@ Run a swarm of research agents that attack [Lean 4](https://lean-lang.org) probl
 
 | Resource spec | Image | What runs | Model usage |
 |---------------|-------|-----------|-------------|
-| CPU Only, 3.5 vCPU / 14 GB | `pytorch/pytorch:2.3.0-cuda12.1-cudnn8-devel` (measured; any image with Python 3 and `apt` should work) | Lean 4 + Mathlib checks, a few concurrent agent processes | Billed separately by your model provider |
+| CPU Only, 3.5 vCPU / 14 GB | `pytorch/pytorch:2.3.0-cuda12.1-cudnn8-devel` (measured; other images were not tested, see Step 1) | Lean 4 + Mathlib checks, a few concurrent agent processes | Billed separately by your model provider |
 
 > Measured on a VESSL Cloud CPU Only workspace: setup in 132 s, a gate run in about 18 s — see [`benchmarks.md`](./benchmarks.md). The controller defaults are conservative starting points, not tuned numbers.
 
@@ -56,7 +56,7 @@ vesslctl workspace create \
 
 The image provides Python 3, and [`init.sh`](./init.sh) installs and starts `sshd` plus `git`, `curl` and `zstd` on every start. Other images were not tested; they need Python 3 and may need different packages.
 
-No Cluster storage volume yet? Find a storage with `vesslctl storage list` and create one with `vesslctl volume create --name lean-swarm --storage <storage-slug> --teams <team>`.
+No Cluster storage volume yet? Find a Cluster storage with `vesslctl storage list` (TYPE `cluster-storage`) and create one with `vesslctl volume create --name lean-swarm --storage <cluster-storage-slug> --teams <team>`.
 
 Mounting Cluster storage at `/root` keeps the Lean toolchain, the Mathlib cache (about 11 GB) and every result under `$SWARM_HOME` across pauses; without a mounted volume, pausing the workspace deletes them. The measurements in [`benchmarks.md`](./benchmarks.md) were taken without a mounted volume. You can also mount an Object storage volume (`--object-volume <volume-slug>:/shared`) for copies — see [Keep results off the node](#keep-results-off-the-node).
 
@@ -146,7 +146,7 @@ The workspace disk is **ephemeral**: pausing or terminating the workspace delete
 rsync -az --exclude formal-conjectures <ssh-host>:lean-agent-swarm/ ./swarm-results/
 ```
 
-or from inside the workspace to a mounted object volume, every few minutes:
+or from inside the workspace to a mounted Object storage volume, every few minutes:
 
 ```bash
 while true; do
