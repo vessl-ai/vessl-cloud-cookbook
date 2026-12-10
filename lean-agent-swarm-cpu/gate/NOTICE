@@ -1,0 +1,3 @@
+The scripts in this directory (verify.sh, lean_check.sh, PROTOCOL.md) are adapted from
+the `lean-open-problems` tools by the same author, originally released under the
+Apache-2.0 license, and are redistributed here under Apache-2.0 (see ../../LICENSE).

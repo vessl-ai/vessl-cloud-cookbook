@@ -1,0 +1,9 @@
+{
+  "workers_per_task": 2,
+  "tasks": [
+    {"id": "add-comm",        "challenge": "challenges/add_comm.lean",        "decl": "toy_add_comm"},
+    {"id": "gauss-sum",       "challenge": "challenges/gauss_sum.lean",       "decl": "toy_gauss_sum"},
+    {"id": "prime-two-le",    "challenge": "challenges/prime_two_le.lean",    "decl": "toy_prime_two_le"},
+    {"id": "sq-add-one-pos",  "challenge": "challenges/sq_add_one_pos.lean",  "decl": "toy_sq_add_one_pos"}
+  ]
+}
