@@ -95,7 +95,7 @@ async def one_request(session, port: int, model: str, prompt: str, max_tokens: i
     }
     t0 = time.perf_counter()
     ttft = None
-    completion_tokens = 0
+    completion_tokens = None
     last_token_t = None
     inter_token_latencies = []
     try:
@@ -116,13 +116,12 @@ async def one_request(session, port: int, model: str, prompt: str, max_tokens: i
                     continue
                 if obj.get("usage") is not None:
                     completion_tokens = obj["usage"].get("completion_tokens", completion_tokens)
-                    continue
                 choices = obj.get("choices") or []
                 if not choices:
                     continue
                 delta = choices[0].get("delta") or {}
                 content = delta.get("content")
-                if content is None:
+                if not content:
                     continue
                 now = time.perf_counter()
                 if ttft is None:
@@ -134,7 +133,7 @@ async def one_request(session, port: int, model: str, prompt: str, max_tokens: i
     except Exception as e:
         return {"ok": False, "err": f"{type(e).__name__}: {e}"}
     total = time.perf_counter() - t0
-    if ttft is None:
+    if ttft is None or completion_tokens == 0:
         return {"ok": False, "err": "no tokens received"}
     return {
         "ok": True,
@@ -166,6 +165,17 @@ async def run_bench(model, concurrency, warmup_s, measure_s, subset_path, tag, o
     with open(subset_path) as f:
         subset = json.load(f)
 
+    if not isinstance(subset, list) or not subset:
+        raise ValueError("Expected a non-empty list of benchmark prompts")
+    for i, row in enumerate(subset):
+        if not isinstance(row, dict) or not isinstance(row.get("prompt"), str):
+            raise ValueError(f"Invalid prompt at index {i}")
+        length = row.get("expected_output_len")
+        if type(length) is not int or length < 0:
+            raise ValueError(f"Invalid expected_output_len at index {i}")
+    if concurrency <= 0 or measure_s <= 0 or warmup_s < 0:
+        raise ValueError("Expected positive concurrency and measurement time, and nonnegative warmup")
+
     def gen():
         idx = 0
         while True:
@@ -176,25 +186,19 @@ async def run_bench(model, concurrency, warmup_s, measure_s, subset_path, tag, o
     connector = aiohttp.TCPConnector(limit=concurrency * len(PORTS) * 2, ttl_dns_cache=300)
     timeout = aiohttp.ClientTimeout(total=None, sock_connect=10)
     async with aiohttp.ClientSession(connector=connector, timeout=timeout) as session:
-        metrics0 = await asyncio.gather(*[fetch_metrics(session, p) for p in PORTS])
         warmup_results, measure_results = [], []
-        warmup_end = time.monotonic() + warmup_s
-        measure_end = warmup_end + measure_s
 
-        async def warmup_then_measure():
-            tasks = []
-            for slot in range(concurrency):
-                for p in PORTS:
-                    tasks.append(worker(session, p, slot, model, prompts_iter, warmup_results, warmup_end))
-            await asyncio.gather(*tasks, return_exceptions=True)
-            tasks = []
-            for slot in range(concurrency):
-                for p in PORTS:
-                    tasks.append(worker(session, p, slot, model, prompts_iter, measure_results, measure_end))
-            await asyncio.gather(*tasks, return_exceptions=True)
+        async def run_phase(results, deadline):
+            await asyncio.gather(*(
+                worker(session, p, slot, model, prompts_iter, results, deadline)
+                for slot in range(concurrency) for p in PORTS
+            ))
 
+        await run_phase(warmup_results, time.monotonic() + warmup_s)
+        metrics0 = await asyncio.gather(*[fetch_metrics(session, p) for p in PORTS])
         t_start = time.monotonic()
-        await warmup_then_measure()
+        await run_phase(measure_results, t_start + measure_s)
+        # Count the time spent completing in-flight requests included in throughput.
         wall = time.monotonic() - t_start
         metrics1 = await asyncio.gather(*[fetch_metrics(session, p) for p in PORTS])
 
@@ -218,7 +222,7 @@ async def run_bench(model, concurrency, warmup_s, measure_s, subset_path, tag, o
     for r in ok:
         port_tok[r["port"]] = port_tok.get(r["port"], 0) + r["completion_tokens"]
         port_req[r["port"]] = port_req.get(r["port"], 0) + 1
-    port_tps = {p: port_tok[p] / float(measure_s) for p in PORTS}
+    port_tps = {p: port_tok[p] / wall for p in PORTS}
     port_tps_values = list(port_tps.values())
     import statistics as st
     port_tps_mean = st.mean(port_tps_values) if port_tps_values else 0
@@ -243,14 +247,14 @@ async def run_bench(model, concurrency, warmup_s, measure_s, subset_path, tag, o
         "num_instances": len(PORTS),
         "warmup_s": warmup_s,
         "measure_s": measure_s,
-        "measure_wall_s": wall - warmup_s,
+        "measure_wall_s": wall,
         "num_warmup_requests": len(warmup_results),
         "num_measure_ok": n,
         "num_measure_err": len(errs),
         "error_rate_pct": (len(errs) / total_attempted * 100) if total_attempted else 0,
         # Throughput
-        "throughput_req_per_s": n / float(measure_s) if n else 0,
-        "throughput_out_tok_per_s": out_toks / float(measure_s) if n else 0,
+        "throughput_req_per_s": n / wall if n else 0,
+        "throughput_out_tok_per_s": out_toks / wall if n else 0,
         # Latency percentiles (TTFT)
         "ttft_p10_s": pct(ttfts, 10),
         "ttft_p25_s": pct(ttfts, 25),

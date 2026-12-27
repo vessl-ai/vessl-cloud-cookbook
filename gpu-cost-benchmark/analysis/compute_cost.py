@@ -56,7 +56,7 @@ def main():
 
     # ---- training cost ----
     out_train = []
-    a100_train_gpu_h_per_mtok = None
+    a100_train_cost_per_mtok = None
     for r in rows_train:
         hw = r["hardware"]
         tps = float(r.get("tokens_per_sec_aggregate") or 0)
@@ -74,11 +74,11 @@ def main():
     # baseline = A100 training
     for r in out_train:
         if r["hardware"] == "A100":
-            a100_train_gpu_h_per_mtok = r["gpu_hours_per_mtok"] * 100.0
+            a100_train_cost_per_mtok = r["cost_idx_per_mtok"]
             break
     for r in out_train:
-        if a100_train_gpu_h_per_mtok is not None:
-            r["relative_index_vs_A100"] = round(r["cost_idx_per_mtok"] / a100_train_gpu_h_per_mtok * 100, 2)
+        if a100_train_cost_per_mtok is not None:
+            r["relative_index_vs_A100"] = round(r["cost_idx_per_mtok"] / a100_train_cost_per_mtok * 100, 2)
         else:
             r["relative_index_vs_A100"] = ""
 
